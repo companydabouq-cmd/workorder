@@ -93,7 +93,6 @@ $rightLines = array_values(array_filter([$ministry, $PS['head_right_line2'], $PS
   .pp + .pp{break-before:page}
 
   /* ===== الترويسة ===== */
-  .ph-payno{flex:none;align-self:center;border:1.5px solid #000;padding:2px 22px;margin-bottom:3mm;font-weight:800;font-size:15px}
   .ph{flex:none;display:flex;align-items:flex-start;gap:3mm;margin-bottom:5mm}
   .ph-r{width:42%;font-weight:700;font-size:11.5px;line-height:1.75}
   .ph-c{width:18%;text-align:center;padding-top:3mm}
@@ -154,7 +153,6 @@ $rightLines = array_values(array_filter([$ministry, $PS['head_right_line2'], $PS
 
 <!-- ===== صفحة (تُنسخ في المتصفح لكل صفحة إضافية) ===== -->
 <div class="pp items-page">
-  <?php if ($payNo !== ''): ?><div class="ph-payno"><?= e($PS['p_payno_label']) ?> ( <b><?= e($payNo) ?></b> )</div><?php endif; ?>
   <div class="ph">
     <div class="ph-r">
       <?php foreach ($rightLines as $l): ?><div><?= e($l) ?></div><?php endforeach; ?>
@@ -165,6 +163,7 @@ $rightLines = array_values(array_filter([$ministry, $PS['head_right_line2'], $PS
     <div class="ph-c"><img src="<?= e($centerLogo) ?>" alt=""></div>
     <div class="ph-l">
       <table>
+        <tr><td><?= e($PS['p_payno_label']) ?></td><td class="v"><?= e($payNo) ?></td><td></td></tr>
         <tr><td><?= e($docTitle) ?> رقم</td><td class="v"><?= $docNo ?></td><td></td></tr>
         <?php if (trim((string)$doc['work_type']) !== ''): ?>
         <tr class="wt"><td colspan="3"><?= e($doc['work_type']) ?></td></tr>
