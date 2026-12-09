@@ -91,6 +91,7 @@ function print_defaults() {
         'p_contract_label'   => 'العقد المباشر رقم',
         'p_contractor_label' => 'المتعهد',
         'p_center_logo'      => 'second',   // second = الشعار الثاني (شعار الدولة)، main = الشعار الرئيسي
+        'p_payno_label'      => 'دفعة الإنجاز رقم',   // يُطبع أعلى الترويسة مع الرقم المكتوب في المستند
         'p_doc_title'        => '',         // فارغ = اسم المستند نفسه (حصر عمل / أمر عمل)
         'p_value_label'      => 'قيمة دفعة الإنجاز',
         'p_exec_label'       => 'مدة الإنجاز',

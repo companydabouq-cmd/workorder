@@ -418,6 +418,19 @@ function has_item_main() {
     return $ok;
 }
 
+/** «دفعة الإنجاز رقم» — رقم يكتبه المستخدم لكل مستند ويُطبع أعلى ترويسة «المالية».
+ *  يرجع true إن وُجد العمود في جداول المستندات الثلاثة. */
+function has_payment_no() {
+    static $ok = null;
+    if ($ok === null) {
+        $ok = true;
+        foreach (["work_surveys", "work_orders", "prelim_surveys"] as $t) {
+            $ok = ensure_column($t, "payment_no", "VARCHAR(50) DEFAULT NULL") && $ok;
+        }
+    }
+    return $ok;
+}
+
 /** أعمدة «طريقة التسعير» في بنود المستندات الثلاثة:
  *    price_mode  NULL = نفس سعر البند في جدول الكميات، 'daily' = سعر يومي (السعر ÷ 365) لبنود الصيانة السنوية
  *    base_price  سعر البند كما في جدول الكميات (للرجوع إليه عند التبديل والتعديل)

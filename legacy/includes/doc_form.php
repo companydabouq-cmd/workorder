@@ -18,6 +18,7 @@ $edit_id = (int)($_GET['id'] ?? 0);
 $hasMain = has_item_main();   // البند الرئيسي (رقمه واسمه) يُنسخ مع كل بند — لطباعة «دفعة الإنجاز»
 $hasExtra = has_extra();      // النسبة الإضافية لمنطقة الموقع (قبل المعاملة: إضافة الأعمدة تُنهي أي معاملة)
 $hasMode  = has_price_mode(); // طريقة تسعير البند: سعر الجدول أو يومي ÷ 365 (قبل المعاملة أيضاً)
+$hasPayNo = ps('print_layout') === 'payment' && has_payment_no(); // «دفعة الإنجاز رقم» — يُطبع أعلى ترويسة «المالية»
 // نوع العمل: قائمة من أنواع أعمال العقد (المختارة في «بيانات العقد») — مع كل الترويسات.
 // رمز النوع مع الرقم (54/ت) وخانة «بيان الأعمال»: مع ترويستي «البلدية» و«المالية» فقط.
 $hasWT    = work_types_enabled();                         // الرمز وبيان الأعمال
@@ -75,6 +76,7 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
         }
         if ($hasWT) $fields['work_desc'] = trim($_POST['work_desc'] ?? '');
     }
+    if ($hasPayNo) $fields['payment_no'] = trim($_POST['payment_no'] ?? '') !== '' ? trim($_POST['payment_no']) : null;
     // النسبة الإضافية ونسبة الخصم: نسخة وقت الإنشاء، وتُؤخذان من جديد فقط إن تغيّر موقع العمل عند التعديل.
     // منطقة «بدون خصم» (من الإعدادات): خصم المستند = 0 فيأخذ النسبة الإضافية فقط.
     $docDisc = $disc;
@@ -209,6 +211,10 @@ require __DIR__ . '/../includes/header.php';
       <?php if ($hasWT): ?>
       <div class="field"><label>بيان الأعمال</label>
         <input name="work_desc" value="<?= e($doc['work_desc'] ?? '') ?>" placeholder="مثل: صيانة، نقاط انترنت"></div>
+      <?php endif; ?>
+      <?php if ($hasPayNo): ?>
+      <div class="field"><label>دفعة الإنجاز رقم</label>
+        <input name="payment_no" value="<?= e($doc['payment_no'] ?? '') ?>" placeholder="مثل: 1"></div>
       <?php endif; ?>
       <div class="field"><label>اسم المشرف الأول</label>
         <select name="supervisor1_id"><option value="">- اختر -</option>
