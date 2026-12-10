@@ -217,6 +217,13 @@ $CLOSE = [
   body.fs-l table.items td{font-size:12px}
   body.fs-l table.items th{font-size:12px}
   body.no-ho .hof{display:none}
+  /* ورق NCR مستمر 9.5×11 بوصة (طابعة نقطية): شريطا الثقوب 0.5 بوصة على الجانبين خارج مساحة الكتابة */
+  body.ncr .page{width:241.3mm;min-height:279.4mm;padding:12mm 22mm}
+  body.ncr .hof{width:241.3mm;height:279.2mm;padding:8mm 22mm}
+  @media print{
+    body.ncr .page{width:241.3mm;padding:12mm 22mm !important;min-height:auto}
+    body.ncr .hof{page:auto}
+  }
 
   @media print{
     .popt{display:none !important}
@@ -254,6 +261,8 @@ $CLOSE = [
   <label><input type="checkbox" data-opt="ho"> <b>طباعة محضر الاستلام</b><span>إلغاؤه يوفّر ورقة إن كان المحضر يُطبع لاحقاً.</span></label>
   <div class="popt-row"><b>حجم خط الجدول</b>
     <select data-opt="font"><option value="s">صغير</option><option value="m">عادي</option><option value="l">كبير</option></select></div>
+  <div class="popt-row"><b>مقاس الورق</b>
+    <select data-opt="paper"><option value="a4">A4</option><option value="ncr">NCR مستمر 9.5×11</option></select></div>
   <div class="popt-tip" id="poptTip"></div>
 </div>
 
@@ -267,7 +276,7 @@ $CLOSE = [
    الخيارات من زر «⚙️ خيارات» وتُحفظ في المتصفح (localStorage). */
 (function(){
   var KEY='printOpts.classic';
-  var DEF={fit:true, stretch:true, ho:true, font:'m'};
+  var DEF={fit:true, stretch:true, ho:true, font:'m', paper:'a4'};
   var O={}; try{ O=JSON.parse(localStorage.getItem(KEY)||'{}')||{}; }catch(e){ O={}; }
   for(var k in DEF) if(!(k in O)) O[k]=DEF[k];
   var MIN_ZOOM=0.72;
@@ -283,6 +292,11 @@ $CLOSE = [
     var b=document.body;
     b.classList.toggle('fs-s', O.font==='s'); b.classList.toggle('fs-l', O.font==='l');
     b.classList.toggle('no-ho', !O.ho);
+    b.classList.toggle('ncr', O.paper==='ncr');
+    // مقاس الورقة في الطباعة يتبع الاختيار
+    var st=document.getElementById('pageSize');
+    if(!st){ st=document.createElement('style'); st.id='pageSize'; document.head.appendChild(st); }
+    st.textContent = O.paper==='ncr' ? '@page{size:9.5in 11in;margin:0} @page hoport{size:9.5in 11in;margin:0}' : '';
   }
   function fitClosing(){
     state={mode:'none', zoom:1, pages:0};
@@ -298,7 +312,13 @@ $CLOSE = [
     var signPage=document.querySelector('.page.sign-page');
     if(closing.parentNode!==last){ last.appendChild(closing); if(signPage){ signPage.remove(); signPage=null; } }
 
-    var H=mm(269);                 // ارتفاع المحتوى في الورقة: A4 ناقص هوامش الطباعة وحشوة الصفحة
+    var H=O.paper==='ncr' ? mm(279.4-24) : mm(269);   // ارتفاع المحتوى في الورقة: الورقة ناقص الهوامش والحشوة
+    // صفحات البنود قبل الأخيرة: إن زادت عن الورقة (المقاس الأقصر) تُصغَّر لتبقى ورقة واحدة
+    [].forEach.call(itemPages, function(pg){
+      if(pg===last) return; pg.style.zoom='';
+      var ch=pg.scrollHeight-parseFloat(getComputedStyle(pg).paddingTop)-parseFloat(getComputedStyle(pg).paddingBottom);
+      if(ch>H) pg.style.zoom=(H/ch).toFixed(3);
+    });
     var SAFE_FIT=mm(4);            // هامش أمان لقرار «تتسع»
     var SAFE_FILL=mm(4);           // يُترك أسفل الجدول بعد التمديد حتى لا ينزل آخر صف إلى ورقة جديدة
     var MAX_ADD=mm(30);            // أقصى زيادة للصف الواحد
@@ -345,6 +365,7 @@ $CLOSE = [
     }
     if(O.font==='l' && state.mode!=='fits') t.push('💡 الخط الكبير يزيد عدد الأوراق.');
     if(O.ho && document.querySelector('.hof')) t.push('📄 محضر الاستلام ورقة مستقلة (يمكن إلغاؤه من هنا).');
+    if(O.paper==='ncr') t.push('🧾 ورق NCR: اطبع نسخة واحدة على الطابعة النقطية، واختر في نافذة الطباعة مقاس الورق 9.5×11 (إن لم يظهر فأضفه مقاساً مخصّصاً في إعدادات الطابعة).');
     t.push('🖨️ عدد الأوراق: '+nAll+' — في نافذة الطباعة اترك «الهوامش: افتراضي» و«المقياس: 100».');
     el.innerHTML=t.map(function(s){ return '<div>'+s+'</div>'; }).join('');
   }
