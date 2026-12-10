@@ -199,7 +199,27 @@ $CLOSE = [
         font-family:inherit;font-size:14px;font-weight:700;box-shadow:0 3px 10px rgba(0,0,0,.3)}
   .toolbar button:hover{background:#333}
 
+  /* آخر عنصر في كتلة التواقيع بلا هامش سفلي: الهامش كان خارج قياس الكتلة فيدفعها لورقة جديدة بلا ترويسة */
+  .closing > :last-child{margin-bottom:0 !important}
+
+  /* لوحة خيارات الطباعة */
+  .popt{position:fixed;top:64px;left:12px;z-index:99;width:330px;background:#fff;border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.3);padding:12px 14px;font-size:13px;line-height:1.6}
+  .popt-h{font-weight:800;font-size:14px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center}
+  .popt-x{border:0;background:#eee;border-radius:6px;cursor:pointer;padding:2px 8px}
+  .popt label{display:block;margin:7px 0;cursor:pointer}
+  .popt label span{display:block;color:#666;font-size:11.5px;margin-inline-start:22px}
+  .popt-row{display:flex;justify-content:space-between;align-items:center;margin:8px 0}
+  .popt select{font-family:inherit;padding:3px 6px}
+  .popt-tip{margin-top:10px;background:#f3f6fa;border-radius:8px;padding:8px 10px;font-size:12px}
+  /* حجم خط الجدول */
+  body.fs-s table.items td{font-size:9.5px;padding:3px 5px}
+  body.fs-s table.items th{font-size:10px;padding:4px}
+  body.fs-l table.items td{font-size:12px}
+  body.fs-l table.items th{font-size:12px}
+  body.no-ho .hof{display:none}
+
   @media print{
+    .popt{display:none !important}
     html,body{background:#fff;margin:0;padding:0}
     .toolbar{display:none}
     /* الحشوة = 14mm ناقص هامش الورقة الفعلي: مع هامش الصفحة المعتاد (8mm) تساوي 6mm كما كانت؛ وإن فرضت الطابعة أو خيار
@@ -222,24 +242,50 @@ $CLOSE = [
   <button onclick="window.print()">🖨️ طباعة</button>
   <button onclick="exportExcel('table.items')">📊 Excel</button>
   <button onclick="exportWord()">📝 Word</button>
+  <button onclick="var p=document.getElementById('popt');p.hidden=!p.hidden">⚙️ خيارات</button>
 </div>
 <script src="<?= base_url('assets/js/print-export.js') ?>?v=<?= filemtime(__DIR__.'/../assets/js/print-export.js') ?>"></script>
+
+<!-- ===== خيارات الطباعة (لا تُطبع) — تُحفظ في المتصفح ===== -->
+<div class="popt no-print" id="popt" hidden>
+  <div class="popt-h">⚙️ خيارات الطباعة <button type="button" class="popt-x" onclick="document.getElementById('popt').hidden=true">✕</button></div>
+  <label><input type="checkbox" data-opt="fit"> <b>ملاءمة التواقيع مع البنود</b><span>إن لم تتسع كتلة الإجماليات والتواقيع تحت الجدول، تُصغَّر الصفحة قليلاً بدل نقلها لورقة جديدة.</span></label>
+  <label><input type="checkbox" data-opt="stretch"> <b>تمديد الصفوف لملء الصفحة</b><span>عند نقل التواقيع لورقة منفصلة يُوزَّع الفراغ على صفوف الجدول.</span></label>
+  <label><input type="checkbox" data-opt="ho"> <b>طباعة محضر الاستلام</b><span>إلغاؤه يوفّر ورقة إن كان المحضر يُطبع لاحقاً.</span></label>
+  <div class="popt-row"><b>حجم خط الجدول</b>
+    <select data-opt="font"><option value="s">صغير</option><option value="m">عادي</option><option value="l">كبير</option></select></div>
+  <div class="popt-tip" id="poptTip"></div>
+</div>
 
 <script>
 /* ===== كتلة التواقيع وتوزيع الفراغ (بالقياس الفعلي لا بالتقدير) =====
    التقسيم أعلاه تقديري (أوزان)، فيُحسم مكان كتلة التواقيع هنا بقياس المساحة الحقيقية:
      1) الكتلة وحدة واحدة لا تنقسم.
      2) إن اتسعت لها المساحة المتبقية تحت جدول البنود في آخر صفحة بنود: توضع هناك، بلا أي تمديد.
-     3) وإلا تنتقل كاملة إلى صفحة تالية، والمساحة التي فرغت تحت الجدول تُوزَّع بالتساوي على صفوفه
-        (زيادة ارتفاع فقط: لا خط ولا عرض أعمدة ولا محتوى)، بحد أعلى للصف حتى لا يتضخم. */
+     3) وإلا — مع «ملاءمة التواقيع مع البنود» — تُصغَّر آخر صفحة بنود (حتى 72%) لتتسع الكتلة تحت الجدول.
+     4) وإلا تنتقل كاملة إلى صفحة تالية، ومع «تمديد الصفوف» يُوزَّع الفراغ الذي تركته على صفوف الجدول.
+   الخيارات من زر «⚙️ خيارات» وتُحفظ في المتصفح (localStorage). */
 (function(){
+  var KEY='printOpts.classic';
+  var DEF={fit:true, stretch:true, ho:true, font:'m'};
+  var O={}; try{ O=JSON.parse(localStorage.getItem(KEY)||'{}')||{}; }catch(e){ O={}; }
+  for(var k in DEF) if(!(k in O)) O[k]=DEF[k];
+  var MIN_ZOOM=0.72;
+  var state={};
+
   function mm(v){
     var d=document.createElement('div');
     d.style.cssText='position:absolute;visibility:hidden;width:1px;height:'+v+'mm';
     document.body.appendChild(d);
     var h=d.getBoundingClientRect().height; d.remove(); return h;
   }
+  function applyClasses(){
+    var b=document.body;
+    b.classList.toggle('fs-s', O.font==='s'); b.classList.toggle('fs-l', O.font==='l');
+    b.classList.toggle('no-ho', !O.ho);
+  }
   function fitClosing(){
+    state={mode:'none', zoom:1, pages:0};
     var itemPages=document.querySelectorAll('.page.items-page');
     var closing=document.querySelector('.closing');
     if(!itemPages.length || !closing) return;
@@ -247,37 +293,74 @@ $CLOSE = [
     var table=last.querySelector('table.items');
     if(!table || !table.tBodies.length) return;
     var rows=[].slice.call(table.tBodies[0].rows);
+    last.style.zoom='';
     rows.forEach(function(tr){ tr.style.height=''; });              // إعادة القياس من الارتفاع الطبيعي
+    var signPage=document.querySelector('.page.sign-page');
+    if(closing.parentNode!==last){ last.appendChild(closing); if(signPage){ signPage.remove(); signPage=null; } }
 
     var H=mm(269);                 // ارتفاع المحتوى في الورقة: A4 ناقص هوامش الطباعة وحشوة الصفحة
-    var SAFE_FIT=mm(2);            // هامش أمان لقرار «تتسع»
+    var SAFE_FIT=mm(4);            // هامش أمان لقرار «تتسع»
     var SAFE_FILL=mm(4);           // يُترك أسفل الجدول بعد التمديد حتى لا ينزل آخر صف إلى ورقة جديدة
     var MAX_ADD=mm(30);            // أقصى زيادة للصف الواحد
 
     var top=last.getBoundingClientRect().top+parseFloat(getComputedStyle(last).paddingTop);
-    var avail=H-(table.getBoundingClientRect().bottom-top);         // الفراغ تحت جدول البنود
-    if(avail<0) return;            // الجدول نفسه أطول من الورقة: يبقى السلوك الحالي كما هو
+    var used=table.getBoundingClientRect().bottom-top;
+    var avail=H-used;                                                // الفراغ تحت جدول البنود
     var need=closing.getBoundingClientRect().height+parseFloat(getComputedStyle(closing).marginTop);
-    var signPage=document.querySelector('.page.sign-page');
+    state.need=need; state.avail=avail; state.H=H;
 
-    if(need<=avail-SAFE_FIT){      // تتسع: مكانها تحت الجدول، ولا تمديد
-      if(closing.parentNode!==last){ last.appendChild(closing); if(signPage) signPage.remove(); }
-      return;
+    if(avail>=0 && need<=avail-SAFE_FIT){ state.mode='fits'; return; }   // تتسع: تحت الجدول، بلا تصغير ولا تمديد
+
+    var z=(H-SAFE_FIT)/(used+need);
+    state.zoomNeeded=z;
+    if(O.fit && z>=MIN_ZOOM){       // تصغير آخر صفحة بنود قليلاً بدل ورقة منفصلة للتواقيع
+      last.style.zoom=z.toFixed(3); state.mode='zoom'; state.zoom=z; return;
     }
-    if(closing.parentNode===last){ // لا تتسع وهي الآن تحت الجدول: تنتقل كاملة إلى صفحة تالية بالترويسة نفسها
-      signPage=document.createElement('div'); signPage.className='page sign-page';
-      for(var n=last.firstElementChild; n && n!==table; n=n.nextElementSibling) signPage.appendChild(n.cloneNode(true));
-      signPage.appendChild(closing);
-      last.parentNode.insertBefore(signPage, last.nextSibling);
-    }
-    // توزيع الفراغ على صفوف جدول البنود: الزيادة نفسها لكل صف
+    if(avail<0){ state.mode='long'; return; }   // الجدول نفسه أطول من الورقة: يبقى التوزيع كما هو
+    // تنتقل كاملة إلى صفحة تالية بالترويسة نفسها
+    signPage=document.createElement('div'); signPage.className='page sign-page';
+    for(var n=last.firstElementChild; n && n!==table; n=n.nextElementSibling) signPage.appendChild(n.cloneNode(true));
+    signPage.appendChild(closing);
+    last.parentNode.insertBefore(signPage, last.nextSibling);
+    state.mode='split';
+    if(!O.stretch) return;
     var extra=avail-SAFE_FILL;
     if(!rows.length || extra<=0) return;
     var add=Math.min(extra/rows.length, MAX_ADD);
     var hs=rows.map(function(tr){ return tr.getBoundingClientRect().height; });
     rows.forEach(function(tr,i){ tr.style.height=(hs[i]+add).toFixed(2)+'px'; });
   }
-  function run(){ try{ fitClosing(); }catch(e){} }
+  /* اقتراحات حسب النتيجة */
+  function tips(){
+    var el=document.getElementById('poptTip'); if(!el) return;
+    var nItems=document.querySelectorAll('.page.items-page').length;
+    var nAll=document.querySelectorAll('.page:not(.hof)').length + (O.ho?document.querySelectorAll('.hof').length:0);
+    var t=[];
+    if(state.mode==='fits') t.push('✓ الإجماليات والتواقيع تحت جدول البنود مباشرة.');
+    if(state.mode==='zoom') t.push('✓ صُغّرت آخر صفحة بنود إلى '+Math.round(state.zoom*100)+'% لتتسع التواقيع معها.');
+    if(state.mode==='split'){
+      if(state.zoomNeeded>=MIN_ZOOM && !O.fit) t.push('💡 فعّل «ملاءمة التواقيع مع البنود» لتُطبع على ورقة واحدة (تصغير '+Math.round(state.zoomNeeded*100)+'%).');
+      else if(O.font!=='s') t.push('💡 التواقيع في ورقة منفصلة. جرّب «حجم خط الجدول: صغير».');
+      else t.push('ℹ️ البنود كثيرة: التواقيع في ورقة منفصلة بالترويسة نفسها.');
+    }
+    if(O.font==='l' && state.mode!=='fits') t.push('💡 الخط الكبير يزيد عدد الأوراق.');
+    if(O.ho && document.querySelector('.hof')) t.push('📄 محضر الاستلام ورقة مستقلة (يمكن إلغاؤه من هنا).');
+    t.push('🖨️ عدد الأوراق: '+nAll+' — في نافذة الطباعة اترك «الهوامش: افتراضي» و«المقياس: 100».');
+    el.innerHTML=t.map(function(s){ return '<div>'+s+'</div>'; }).join('');
+  }
+  function run(){ try{ applyClasses(); fitClosing(); tips(); }catch(e){} }
+
+  // ربط عناصر لوحة الخيارات
+  [].forEach.call(document.querySelectorAll('#popt [data-opt]'), function(inp){
+    var k=inp.getAttribute('data-opt');
+    if(inp.type==='checkbox') inp.checked=!!O[k]; else inp.value=O[k];
+    inp.addEventListener('change', function(){
+      O[k]= inp.type==='checkbox' ? inp.checked : inp.value;
+      try{ localStorage.setItem(KEY, JSON.stringify(O)); }catch(e){}
+      run();
+    });
+  });
+  applyClasses();
   if(document.fonts && document.fonts.ready){ document.fonts.ready.then(run); }   // بعد تحميل الخط: القياس بالخط النهائي
   window.addEventListener('load', run);
 })();
@@ -507,7 +590,7 @@ for ($p = 0; $p < count($pagesArr); $p++):
   $hoEnt   = [$PS['handover_entity1'], $PS['handover_entity2'], $PS['handover_entity3']];
 ?>
 <!-- ===== محضر استلام الأعمال (أمر العمل فقط) ===== -->
-<div class="page">
+<div class="page hof">
   <?php head_block($HEAD); ?>
   <div class="doc-no"><?= e($PS['handover_title']) ?> <span><?= (int)$doc[$NO_FIELD] ?></span></div>
   <p class="ho-note"><?= e($hoNote1) ?></p>
