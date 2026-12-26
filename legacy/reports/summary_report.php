@@ -15,6 +15,10 @@ require_once __DIR__ . '/../includes/functions.php';
 require_staff();
 has_extra();        // عمود النسبة الإضافية في المستندات (يدخل في «المجموع بعد الخصم»)
 has_work_types();   // رمز نوع العمل مع رقم المستند
+// عمود «دفعة الإنجاز رقم»: مع شكل الطباعة «المالية» فقط
+$showPay  = ps('print_layout') === 'payment' && has_payment_no();
+$payLabel = ps('p_payno_label') !== '' ? ps('p_payno_label') : 'دفعة الإنجاز رقم';
+$nCols    = $showPay ? 10 : 9;
 
 $mode = $_GET['mode'] ?? 'date';   // date | range
 $from = $_GET['from'] ?? '';
@@ -113,7 +117,7 @@ tfoot td{font-weight:800;background:#eef0f3;font-size:11px}
 </div>
 <table>
   <thead><tr>
-    <th style="width:30px">م</th><th style="width:55px"><?= e($NO_LABEL) ?></th>
+    <th style="width:30px">م</th><th style="width:55px"><?= e($NO_LABEL) ?></th><?php if($showPay): ?><th style="width:52px"><?= e($payLabel) ?></th><?php endif; ?>
     <th>اسم الإدارة</th><th>موقع العمل</th>
     <th style="width:62px">تاريخ بدء العمل</th><th style="width:62px">تاريخ نهاية العمل</th>
     <th style="width:40px">مدة التنفيذ</th><th>اسم المشرف</th><th style="width:75px">المجموع بعد الخصم</th>
@@ -121,7 +125,7 @@ tfoot td{font-weight:800;background:#eef0f3;font-size:11px}
   <tbody>
   <?php $n=0; foreach($rows as $r): $n++; $after=doc_net($r['total_before'], (float)$r['discount_percent'], (float)($r['extra_percent'] ?? 0)); ?>
     <tr>
-      <td><?= $n ?></td><td><?= e(doc_no_label($r[$NO_FIELD], $r['work_type_code'] ?? '')) ?></td>
+      <td><?= $n ?></td><td><?= e(doc_no_label($r[$NO_FIELD], $r['work_type_code'] ?? '')) ?></td><?php if($showPay): ?><td><?= e($r['payment_no'] ?? '') ?></td><?php endif; ?>
       <td><?= e($r['dept_name']??'—') ?></td><td><?= e($r['site_name']??'—') ?></td>
       <td><?= fmt_date($r['start_date']) ?></td><td><?= fmt_date($r['end_date']) ?></td>
       <td><?= (int)$r['exec_days'] ?></td><td><?= e($r['sup_name']??'') ?></td>
@@ -130,7 +134,7 @@ tfoot td{font-weight:800;background:#eef0f3;font-size:11px}
   <?php endforeach; ?>
   </tbody>
   <tfoot>
-    <tr><td colspan="8">الإجمالي العام بعد الخصم — عدد المستندات: <?= count($rows) ?></td>
+    <tr><td colspan="<?= $nCols - 1 ?>">الإجمالي العام بعد الخصم — عدد المستندات: <?= count($rows) ?></td>
         <td><?= fmt($grandAfter) ?></td></tr>
   </tfoot>
 </table>
@@ -168,14 +172,14 @@ tfoot td{font-weight:800;background:#eef0f3;font-size:11px}
   <div style="overflow-x:auto">
   <table class="tbl">
     <thead><tr>
-      <th>م</th><th><?= e($NO_LABEL) ?></th><th>الإدارة</th><th>موقع العمل</th>
+      <th>م</th><th><?= e($NO_LABEL) ?></th><?php if($showPay): ?><th><?= e($payLabel) ?></th><?php endif; ?><th>الإدارة</th><th>موقع العمل</th>
       <th>تاريخ البداية</th><th>تاريخ النهاية</th><th>مدة التنفيذ</th><th>المشرف</th><th>المجموع بعد الخصم</th>
     </tr></thead>
     <tbody>
-    <?php if(!$rows): ?><tr><td colspan="9" class="empty">لا توجد نتائج</td></tr>
+    <?php if(!$rows): ?><tr><td colspan="<?= $nCols ?>" class="empty">لا توجد نتائج</td></tr>
     <?php else: $n=0; foreach($rows as $r): $n++; $after=doc_net($r['total_before'], (float)$r['discount_percent'], (float)($r['extra_percent'] ?? 0)); ?>
       <tr>
-        <td><?= $n ?></td><td><?= e(doc_no_label($r[$NO_FIELD], $r['work_type_code'] ?? '')) ?></td>
+        <td><?= $n ?></td><td><?= e(doc_no_label($r[$NO_FIELD], $r['work_type_code'] ?? '')) ?></td><?php if($showPay): ?><td><?= e($r['payment_no'] ?? '') ?></td><?php endif; ?>
         <td><?= e($r['dept_name']??'—') ?></td><td><?= e($r['site_name']??'—') ?></td>
         <td><?= fmt_date($r['start_date']) ?></td><td><?= fmt_date($r['end_date']) ?></td>
         <td><?= (int)$r['exec_days'] ?></td><td><?= e($r['sup_name']??'') ?></td>
@@ -185,7 +189,7 @@ tfoot td{font-weight:800;background:#eef0f3;font-size:11px}
     </tbody>
     <?php if($rows): ?>
     <tfoot><tr style="font-weight:800;background:#f6f0e0">
-      <td colspan="8">الإجمالي العام بعد الخصم — العدد: <?= count($rows) ?></td>
+      <td colspan="<?= $nCols - 1 ?>">الإجمالي العام بعد الخصم — العدد: <?= count($rows) ?></td>
       <td><?= fmt($grandAfter) ?></td>
     </tr></tfoot>
     <?php endif; ?>
